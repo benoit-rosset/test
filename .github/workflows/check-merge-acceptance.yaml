@@ -1,0 +1,39 @@
+name: Check merge on acceptance
+
+on:
+  pull_request:
+    branches:
+      - main  # Se déclenche uniquement sur les PR vers main
+
+jobs:
+  check-merged-on-acceptance:
+    name: Check if branch is merged on acceptance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Récupère tout l'historique git
+
+      - name: Check if feature branch is merged on acceptance
+        id: check_merge
+        env:
+          FEATURE_BRANCH: ${{ github.head_ref }}  # Branche source de la PR
+        run: |
+          echo "Checking if '$FEATURE_BRANCH' has been merged into 'acceptance'..."
+
+          # Récupère les branches distantes
+          git fetch origin acceptance
+
+          # Vérifie si le commit de la branche feature est un ancêtre de acceptance
+          FEATURE_COMMIT=$(git rev-parse origin/$FEATURE_BRANCH)
+
+          if git merge-base --is-ancestor "$FEATURE_COMMIT" origin/acceptance; then
+            echo "✅ '$FEATURE_BRANCH' has been merged into 'acceptance'."
+            echo "is_merged=true" >> $GITHUB_OUTPUT
+          else
+            echo "❌ '$FEATURE_BRANCH' has NOT been merged into 'acceptance'."
+            echo "is_merged=false" >> $GITHUB_OUTPUT
+            exit 1  # Fait échouer le check
+          fi
